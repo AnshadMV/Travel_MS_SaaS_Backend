@@ -56,6 +56,9 @@ builder.Services.AddScoped<DapperContext>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IAuthService, AutheService>();
+builder.Services.AddScoped<ITenantService, TenantService>();
+builder.Services.AddScoped<ITenantRepository, TenantRepository>();
+
 builder.Services.AddScoped<DbSeeder>();
 
 var jwtKey = builder.Configuration["Jwt:Key"];

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 namespace AuthService.Domain.Entities
 {
     //namespace AuthService.Domain.Entities;
-
     public class RefreshTokens
     {
         public Guid Id { get; set; }

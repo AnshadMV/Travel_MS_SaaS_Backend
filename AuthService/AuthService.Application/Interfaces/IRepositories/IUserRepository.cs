@@ -11,6 +11,8 @@ namespace AuthService.Application.Interfaces.IRepositories
     {
         Task<Users?> GetByEmailAsync( string email);
         Task CreateAsync(Users user);
+        Task<List<string>> GetUserRolesAsync(Guid userId, Guid? tenantId);
+
     }
 
 }

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace AuthService.Application.DTOs
+namespace AuthService.Application.DTOs.AuthDto
 {
     public class LoginRequestDto
     {
