@@ -13,6 +13,8 @@ namespace AuthService.Domain.Entities
         public byte StatusId { get; set; }
         public Guid? PlanId { get; set; }
         public byte IsActive { get; set; }
+        public bool IsVerified { get; set; } 
+
         public DateTime? LastLoginAt { get; set; }
 
 

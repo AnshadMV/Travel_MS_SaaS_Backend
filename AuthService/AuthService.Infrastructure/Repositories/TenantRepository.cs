@@ -37,6 +37,28 @@ namespace AuthService.Infrastructure.Repositories
             );
         }
 
+        public async Task VerifyTenantAsync( Guid tenantId,VerifyTenantDto dto,Guid verifiedByUserId)
+        {
+            await using var connection = new SqlConnection(_connectionString);
+
+            await connection.ExecuteAsync(
+                "sp_VerifyTenant",
+                new
+                {
+                    TenantId = tenantId,
+                    dto.Email,
+                    dto.PhoneNumber,
+                    dto.DocumentUrl,
+                    dto.DocumentType,
+                    dto.DocumentExpiry,
+                    dto.VerificationText,
+                    dto.VerificationLevel,
+                    VerifiedBy = verifiedByUserId
+                },
+                commandType: CommandType.StoredProcedure
+            );
+        }
+
     }
 
 }

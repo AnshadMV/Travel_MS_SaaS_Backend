@@ -1,4 +1,5 @@
-﻿using AuthService.Domain.Entities;
+﻿using AuthService.Application.DTOs.AuthDto;
+using AuthService.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +13,9 @@ namespace AuthService.Application.Interfaces.IRepositories
         Task<Users?> GetByEmailAsync( string email);
         Task CreateAsync(Users user);
         Task<List<string>> GetUserRolesAsync(Guid userId, Guid? tenantId);
+        Task<Users?> GetByIdAsync(Guid id);
+        Task<MeResponseDto?> GetProfileAsync(Guid userId, Guid? tenantId);
+        Task<List<string>> GetUserPermissionsAsync(Guid userId, Guid? tenantId);
 
     }
 

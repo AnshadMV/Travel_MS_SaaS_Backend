@@ -4,6 +4,7 @@ using AuthService.Infrastructure.Dapper;
 using Dapper;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -50,6 +51,30 @@ VALUES
                 token.ExpiresOn
             });
         }
+
+
+        public async Task<Guid> ValidateAndRevokeAsync(string refreshToken)
+        {
+            using var connection = _context.CreateConnection();
+
+            return await connection.QuerySingleAsync<Guid>(
+                "sp_RefreshToken",
+                new { RefreshToken = refreshToken },
+                commandType: CommandType.StoredProcedure
+            );
+        }
+
+        public async Task LogoutAsync(string refreshToken)
+        {
+            using var connection = _context.CreateConnection();
+
+            await connection.ExecuteAsync(
+                "sp_Logout",
+                new { RefreshToken = refreshToken },
+                commandType: CommandType.StoredProcedure
+            );
+        }
+
     }
 
 }

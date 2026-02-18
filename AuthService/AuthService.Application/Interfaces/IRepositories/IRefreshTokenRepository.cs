@@ -10,6 +10,11 @@ namespace AuthService.Application.Interfaces.IRepositories
     public interface IRefreshTokenRepository
     {
         Task CreateAsync(RefreshTokens token);
+
+        Task<Guid> ValidateAndRevokeAsync(string refreshToken);
+
+        Task LogoutAsync(string refreshToken);
     }
+
 
 }

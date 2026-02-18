@@ -11,6 +11,9 @@ namespace AuthService.Application.Interfaces.IServices
     public interface ITenantService
     {
         Task<GeneralResponseDto<string>> RegisterTenantAsync(RegisterTenantDto dto, Guid platformUserId);
+        Task<GeneralResponseDto<string>> VerifyTenantAsync( Guid tenantId,VerifyTenantDto dto,Guid userId,string? tokenTenantId,List<string> roles);
+
+
     }
 
 }

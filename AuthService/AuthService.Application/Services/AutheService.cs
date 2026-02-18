@@ -15,40 +15,31 @@ using System.Threading.Tasks;
 
 namespace AuthService.Application.Services
 {
-    public class AutheService : IAuthService
+    public class AutheService(
+        IUserRepository userRepo,
+        IRefreshTokenRepository refreshRepo,
+        IConfiguration config) : IAuthService
     {
-        private readonly IUserRepository _userRepo;
-        private readonly IRefreshTokenRepository _refreshRepo;
-        private readonly IConfiguration _config;
-
-        public AutheService(
-            IUserRepository userRepo,
-            IRefreshTokenRepository refreshRepo,
-            IConfiguration config)
-        {
-            _userRepo = userRepo;
-            _refreshRepo = refreshRepo;
-            _config = config;
-        }
-
-
+        private readonly IUserRepository _userRepo = userRepo;
+        private readonly IRefreshTokenRepository _refreshRepo = refreshRepo;
+        private readonly IConfiguration _config = config;
 
         public async Task<GeneralResponseDto<AuthResponseDto>> LoginAsync(LoginRequestDto request)
         {
             var user = await _userRepo.GetByEmailAsync(request.Email);
 
             if (user == null || user.IsBlocked)
-                throw new Exception("Invalid credentials");
+                throw new UnauthorizedAccessException("Invalid credentials");
 
             if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-                throw new Exception("Invalid credentials");
+                throw new UnauthorizedAccessException("Invalid credentials");
 
             var tokens = await GenerateTokens(user);
 
-            return GeneralResponseDto<AuthResponseDto>.Success(
-                tokens,
-                "Login successful",
-                200
+            return GeneralResponseDto<AuthResponseDto>.Success(200, "Login successful",
+                tokens
+                
+                
             );
         }
 
@@ -70,6 +61,7 @@ namespace AuthService.Application.Services
             {
                 claims.Add(new Claim(ClaimTypes.Role, role));
             }
+            
 
             var tokenDescriptor = new SecurityTokenDescriptor
             {
@@ -99,6 +91,55 @@ namespace AuthService.Application.Services
                 AccessToken = handler.WriteToken(token),
                 RefreshToken = refresh.Token
             };
+        }
+
+
+        public async Task<GeneralResponseDto<AuthResponseDto>> RefreshAsync(RefreshRequestDto request)
+        {
+            // Validate & revoke old refresh token
+            var userId = await _refreshRepo.ValidateAndRevokeAsync(request.RefreshToken);
+
+            var user = await _userRepo.GetByIdAsync(userId);
+
+            if (user == null || user.IsBlocked || !user.IsActive)
+                throw new ArgumentException("User invalid");
+
+            var tokens = await GenerateTokens(user);
+
+            return GeneralResponseDto<AuthResponseDto>.Success(200,
+
+                "Token refreshed successfully"  , tokens
+
+
+            );
+        }
+
+        public async Task<GeneralResponseDto<string>> LogoutAsync(RefreshRequestDto request)
+        {
+            await _refreshRepo.LogoutAsync(request.RefreshToken);
+
+            return GeneralResponseDto<string>.Success(201,
+                "Logout successful"
+                
+            );
+        }
+
+        public async Task<GeneralResponseDto<MeResponseDto>> GetMeAsync(
+    Guid userId,
+    Guid? tenantId)
+        {
+            var user = await _userRepo.GetByIdAsync(userId);
+
+            if (user == null || user.IsBlocked || !user.IsActive)
+                throw new ArgumentException("User invalid");
+
+            var profile = await _userRepo.GetProfileAsync(userId, tenantId);
+
+            return GeneralResponseDto<MeResponseDto>.Success(
+                200,
+                "Profile fetched successfully",
+                profile
+            );
         }
 
     }
