@@ -17,17 +17,20 @@ namespace AuthService.WebAPI.Extensions
         public static IServiceCollection AddApplicationServices(
             this IServiceCollection services)
         {
-            // ── Infrastructure
             services.AddScoped<DapperContext>();
 
-            // ── Repositories
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             services.AddScoped<ITenantRepository, TenantRepository>();
+            services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+            services.AddScoped<IStaffRepository, StaffRepository>();
+            services.AddScoped<IPlatformUserRepository, PlatformUserRepository>();
 
-            // ── Application Services
             services.AddScoped<IAuthService, AutheService>();
             services.AddScoped<ITenantService, TenantService>();
+            services.AddScoped<ISubscriptionService, SubscriptionService>();
+            services.AddScoped<IStaffService, StaffService>();
+            services.AddScoped<IPlatformUserService, PlatformUserService>();
 
             return services;
         }

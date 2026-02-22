@@ -1,3 +1,4 @@
+using AuthService.Infrastructure.BackgroundJobs;
 using AuthService.WebAPI.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,6 +7,7 @@ builder.Services.AddControllers();
 builder.Services.AddSwaggerWithAuth();        
 builder.Services.AddApplicationServices();     
 builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddHostedService<SubscriptionRenewalJob>();
 
 var app = builder.Build();
 

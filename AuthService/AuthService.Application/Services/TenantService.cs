@@ -8,24 +8,18 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace AuthService.Application.Services
-{
+namespace AuthService.Application.Services;
+
     public class TenantService(ITenantRepository repository) : ITenantService
     {
         private readonly ITenantRepository _repository = repository;
-
         public async Task<GeneralResponseDto<string>> RegisterTenantAsync(RegisterTenantDto dto, Guid platformUserId)
         {
             await _repository.RegisterTenantAsync(dto, platformUserId);
 
             return GeneralResponseDto<string>.Success(201,"Tenant created successfully");
         }
-        public async Task<GeneralResponseDto<string>> VerifyTenantAsync(
-    Guid tenantId,
-    VerifyTenantDto dto,
-    Guid userId,
-    string? tokenTenantId,
-    List<string> roles)
+        public async Task<GeneralResponseDto<string>> VerifyTenantAsync(Guid tenantId,VerifyTenantDto dto,Guid userId,string? tokenTenantId,List<string> roles)
         {
             if (!roles.Contains("PlatformSuperAdmin") &&
                 !roles.Contains("TenantAdmin"))
@@ -55,9 +49,57 @@ namespace AuthService.Application.Services
                 200,
                 "Tenant verified successfully");
         }
+        public async Task<GeneralResponseDto<List<TenantListDto>>> GetAllTenantsAsync()
+        {
+            var tenants = await _repository.GetAllTenantsAsync();
 
+            return GeneralResponseDto<List<TenantListDto>>.Success(
+                200,
+                "Tenants fetched successfully",
+                tenants);
+        }
+        public async Task<GeneralResponseDto<TenantDetailDto>> GetTenantByIdAsync(Guid tenantId)
+        {
+            var tenant = await _repository.GetTenantByIdAsync(tenantId);
 
+            if (tenant == null)
+                throw new ArgumentException("Tenant not found");
+
+            return GeneralResponseDto<TenantDetailDto>.Success(
+                200,
+                "Tenant fetched successfully",
+                tenant);
+        }
+        public async Task<GeneralResponseDto<string>> ToggleTenantActiveAsync(Guid tenantId,Guid performedBy)
+    {
+        await _repository.ToggleTenantActiveAsync(tenantId, performedBy);
+
+        return GeneralResponseDto<string>.Success(
+            200,
+            "Tenant and all users status toggled successfully");
     }
 
+        public async Task<GeneralResponseDto<string>> SoftDeleteTenantAsync(Guid tenantId,Guid performedBy)
+        {
+            await _repository.SoftDeleteTenantAsync(tenantId, performedBy);
+
+            return GeneralResponseDto<string>.Success(200, "Tenant deleted successfully");
+        }
+        public async Task<GeneralResponseDto<string>> ChangeTenantStatusAsync(Guid tenantId,byte statusId,Guid performedBy)
+    {
+        await _repository.ChangeTenantStatusAsync(tenantId, statusId, performedBy);
+
+        var message = statusId switch
+        {
+            1 => "Tenant set to Active",
+            2 => "Tenant set to Suspended",
+            3 => "Tenant set to Inactive",
+            _ => "Tenant status updated"
+        };
+
+        return GeneralResponseDto<string>.Success(200, message);
+    }
 
 }
+
+

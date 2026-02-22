@@ -46,11 +46,18 @@ public class GlobalExceptionMiddleware(
                     exception.Message);
                 break;
 
-            case SqlException:
+            //case SqlException:
+            //    context.Response.StatusCode = 400;
+            //    response = GeneralResponseDto<object>.Failure(
+            //        400,
+            //        "Database error");
+            //    break;
+            case Microsoft.Data.SqlClient.SqlException sqlEx:
                 context.Response.StatusCode = 400;
+                _logger.LogError(sqlEx, "SQL Exception: {Message}", sqlEx.Message);
                 response = GeneralResponseDto<object>.Failure(
                     400,
-                    "Database error");
+                    sqlEx.Message);   // ← temporarily show real error
                 break;
 
             default:

@@ -28,7 +28,7 @@ namespace AuthService.Application.DTOs.AuthDto
     {
         public string PlanName { get; set; } = default!;
         public DateTime StartDate { get; set; }
-        public DateTime EndDate { get; set; }
+        public DateTime PlanEndOn { get; set; }
         public byte StatusId { get; set; }
     }
 

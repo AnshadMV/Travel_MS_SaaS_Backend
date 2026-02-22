@@ -40,22 +40,22 @@ public class SubscriptionValidationMiddleware
         using var connection = db.CreateConnection();
 
         var sql = @"
-        SELECT TOP 1 s.EndDate
-        FROM TenantSubscriptions s
-        INNER JOIN Tenants t ON s.TenantId = t.Id
-        WHERE s.TenantId = @TenantId
-        AND s.IsActive = 1
-        AND s.IsDeleted = 0
-        AND s.StatusId = 1
-        AND t.IsActive = 1
-        AND t.IsDeleted = 0
-        ORDER BY s.EndDate DESC";
+    SELECT TOP 1 s.PlanEndOn
+    FROM TenantSubscriptions s
+    INNER JOIN Tenants t ON s.TenantId = t.Id
+    WHERE s.TenantId = @TenantId
+    AND s.IsActive = 1
+    AND s.IsDeleted = 0
+    AND s.StatusId = 1
+    AND t.IsActive = 1
+    AND t.IsDeleted = 0
+    ORDER BY s.PlanEndOn DESC";
 
-        var endDate = await connection.QueryFirstOrDefaultAsync<DateTime?>(
+        var planEndOn = await connection.QueryFirstOrDefaultAsync<DateTime?>(
             sql,
             new { TenantId = tenantId });
 
-        if (endDate == null || endDate < DateTime.UtcNow)
+        if (planEndOn == null || planEndOn < DateTime.UtcNow)
         {
             await WriteForbidden(context, "Subscription expired or inactive");
             return;

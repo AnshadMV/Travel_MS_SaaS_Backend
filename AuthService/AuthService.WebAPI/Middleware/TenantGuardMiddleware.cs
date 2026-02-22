@@ -5,18 +5,12 @@
     using Dapper;
     using System.Text.Json;
 
-    public class TenantGuardMiddleware
+    public class TenantGuardMiddleware(
+        RequestDelegate next,
+        ILogger<TenantGuardMiddleware> logger)
     {
-        private readonly RequestDelegate _next;
-        private readonly ILogger<TenantGuardMiddleware> _logger;
-
-        public TenantGuardMiddleware(
-            RequestDelegate next,
-            ILogger<TenantGuardMiddleware> logger)
-        {
-            _next = next;
-            _logger = logger;
-        }
+        private readonly RequestDelegate _next = next;
+        private readonly ILogger<TenantGuardMiddleware> _logger = logger;
 
         public async Task InvokeAsync(HttpContext context, DapperContext db)
         {
@@ -77,11 +71,18 @@
             // ── CHECK C: Tenant must be verified (IsVerified = 1)
             if (!tenant.IsVerified)
             {
-                _logger.LogWarning(
-                    "TenantGuard: TenantId {TenantId} is not verified", tenantId);
-                await WriteForbidden(context, "Tenant is not verified");
-                return;
+                var path = context.Request.Path.Value?.ToLower() ?? "";
+                var isAuthRoute = path.StartsWith("/api/auth");
+
+                if (!isAuthRoute)
+                {
+                    _logger.LogWarning(
+                        "TenantGuard: TenantId {TenantId} is not verified", tenantId);
+                    await WriteForbidden(context, "Tenant is not verified. Contact platform admin.");
+                    return;
+                }
             }
+
 
             // ── All checks passed — continue pipeline
             await _next(context);
@@ -98,7 +99,6 @@
                 JsonSerializer.Serialize(response));
         }
 
-        // ── Private result model (only used inside this middleware)
         private sealed class TenantStatusResult
         {
             public bool IsDeleted { get; set; }

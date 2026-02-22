@@ -26,24 +26,46 @@ namespace AuthService.Application.Services
 
         public async Task<GeneralResponseDto<AuthResponseDto>> LoginAsync(LoginRequestDto request)
         {
-            var user = await _userRepo.GetByEmailAsync(request.Email);
+            var check = await _userRepo.GetLoginCheckAsync(request.Email);
 
-            if (user == null || user.IsBlocked)
+            // ── User checks (applies to everyone) ────────────────────────
+            if (check == null || check.IsBlocked)
                 throw new UnauthorizedAccessException("Invalid credentials");
 
-            if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+            if (!BCrypt.Net.BCrypt.Verify(request.Password, check.PasswordHash))
                 throw new UnauthorizedAccessException("Invalid credentials");
+
+            if (!check.UserIsActive)
+                throw new UnauthorizedAccessException("Your account is inactive");
+
+            // ── Tenant checks (only for tenant users) ────────────────────
+            if (check.TenantId.HasValue)
+            {
+                if (check.TenantIsDeleted == true || check.TenantIsActive == false)
+                    throw new UnauthorizedAccessException("Tenant is inactive or suspended");
+
+                if (check.SubscriptionEndDate == null || check.SubscriptionEndDate < DateTime.UtcNow)
+                    throw new UnauthorizedAccessException("Tenant subscription is expired or inactive");
+            }
+
+            // ── All checks passed — update LastLoginAt + issue tokens ────
+            await _userRepo.UpdateLastLoginAsync(check.UserId);
+
+            // Map to Users entity for GenerateTokens (which needs Id + TenantId)
+            var user = new Users
+            {
+                Id = check.UserId,
+                TenantId = check.TenantId,
+                Email = check.Email,
+                PasswordHash = check.PasswordHash,
+                IsActive = check.UserIsActive,
+                IsBlocked = check.IsBlocked
+            };
 
             var tokens = await GenerateTokens(user);
 
-            return GeneralResponseDto<AuthResponseDto>.Success(200, "Login successful",
-                tokens
-                
-                
-            );
+            return GeneralResponseDto<AuthResponseDto>.Success(200, "Login successful", tokens);
         }
-
-
         private async Task<AuthResponseDto> GenerateTokens(Users user)
         {
             var key = Encoding.UTF8.GetBytes(_config["Jwt:Key"]);
@@ -66,7 +88,7 @@ namespace AuthService.Application.Services
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(claims),
-                Expires = DateTime.UtcNow.AddMinutes(15),
+                Expires = DateTime.UtcNow.AddMinutes(90),
                 SigningCredentials =
                     new SigningCredentials(
                         new SymmetricSecurityKey(key),
@@ -81,7 +103,7 @@ namespace AuthService.Application.Services
                 Id = Guid.NewGuid(),
                 UserId = user.Id,
                 Token = Guid.NewGuid().ToString(),
-                ExpiresOn = DateTime.UtcNow.AddDays(7)
+                ExpiresOn = DateTime.UtcNow.AddDays(14)
             };
 
             await _refreshRepo.CreateAsync(refresh);
@@ -92,8 +114,6 @@ namespace AuthService.Application.Services
                 RefreshToken = refresh.Token
             };
         }
-
-
         public async Task<GeneralResponseDto<AuthResponseDto>> RefreshAsync(RefreshRequestDto request)
         {
             // Validate & revoke old refresh token
@@ -113,7 +133,6 @@ namespace AuthService.Application.Services
 
             );
         }
-
         public async Task<GeneralResponseDto<string>> LogoutAsync(RefreshRequestDto request)
         {
             await _refreshRepo.LogoutAsync(request.RefreshToken);
@@ -123,10 +142,7 @@ namespace AuthService.Application.Services
                 
             );
         }
-
-        public async Task<GeneralResponseDto<MeResponseDto>> GetMeAsync(
-    Guid userId,
-    Guid? tenantId)
+        public async Task<GeneralResponseDto<MeResponseDto>> GetMeAsync( Guid userId,Guid? tenantId)
         {
             var user = await _userRepo.GetByIdAsync(userId);
 

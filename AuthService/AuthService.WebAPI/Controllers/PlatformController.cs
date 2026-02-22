@@ -16,7 +16,6 @@ namespace AuthService.WebAPI.Controllers
 
 
         [HttpPost("tenants")]
-        //[Authorize(Roles = "PlatformSuperAdmin")]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> RegisterTenant([FromForm] RegisterTenantDto dto)
         {
@@ -29,9 +28,7 @@ namespace AuthService.WebAPI.Controllers
 
 
         [HttpPost("tenants/{tenantId:guid}/verify")]
-        public async Task<IActionResult> VerifyTenant(
-    Guid tenantId,
-    [FromForm] VerifyTenantDto dto)
+        public async Task<IActionResult> VerifyTenant(Guid tenantId,[FromForm] VerifyTenantDto dto)
         {
             var userId = Guid.Parse(User.FindFirst("userId")!.Value);
             var tokenTenantId = User.FindFirst("tenantId")?.Value;
@@ -47,6 +44,50 @@ namespace AuthService.WebAPI.Controllers
                 tokenTenantId,
                 roles);
 
+            return StatusCode(result.StatusCode, result);
+        }
+
+
+
+        // Roles: PlatformSuperAdmin, PlatformSupport, MarketplaceManager
+        [HttpGet("tenants")]
+        public async Task<IActionResult> GetAllTenants()
+        {
+            var result = await _tenantService.GetAllTenantsAsync();
+            return StatusCode(result.StatusCode, result);
+        }
+
+        // Roles: PlatformSuperAdmin, PlatformSupport, MarketplaceManager
+        [HttpGet("tenants/{tenantId:guid}")]
+        public async Task<IActionResult> GetTenantById(Guid tenantId)
+        {
+            var result = await _tenantService.GetTenantByIdAsync(tenantId);
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [HttpPut("tenants/{tenantId:guid}/toggle-active")]
+        public async Task<IActionResult> ToggleTenantStatus(Guid tenantId)
+        {
+            var performedBy = Guid.Parse(User.FindFirst("userId")!.Value);
+            var result = await _tenantService.ToggleTenantActiveAsync(tenantId, performedBy);
+            return StatusCode(result.StatusCode, result);
+        }
+        
+        [HttpPut("tenants/{tenantId:guid}/status")]
+        public async Task<IActionResult> ChangeTenantStatus(Guid tenantId,[FromBody] ChangeTenantStatusDto dto)
+        {
+            var performedBy = Guid.Parse(User.FindFirst("userId")!.Value);
+            var result = await _tenantService.ChangeTenantStatusAsync(tenantId, dto.StatusId, performedBy);
+            return StatusCode(result.StatusCode, result);
+        }
+
+
+        // Roles: PlatformSuperAdmin only
+        [HttpDelete("tenants/{tenantId:guid}")]
+        public async Task<IActionResult> DeleteTenant(Guid tenantId)
+        {
+            var performedBy = Guid.Parse(User.FindFirst("userId")!.Value);
+            var result = await _tenantService.SoftDeleteTenantAsync(tenantId, performedBy);
             return StatusCode(result.StatusCode, result);
         }
 

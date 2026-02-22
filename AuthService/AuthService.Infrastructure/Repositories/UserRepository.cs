@@ -1,4 +1,5 @@
 ﻿using AuthService.Application.DTOs.AuthDto;
+using AuthService.Application.DTOs.TenantDto;
 using AuthService.Application.Interfaces.IRepositories;
 using AuthService.Domain.Entities;
 using AuthService.Infrastructure.Dapper;
@@ -12,13 +13,43 @@ using System.Threading.Tasks;
 
 namespace AuthService.Infrastructure.Repositories
 {
-    public class UserRepository : IUserRepository
+    public class UserRepository(DapperContext context) : IUserRepository
     {
-        private readonly DapperContext _context;
+        private readonly DapperContext _context = context;
 
-        public UserRepository(DapperContext context)
+        public async Task<LoginCheckDto?> GetLoginCheckAsync(string email)
         {
-            _context = context;
+            var sql = @"
+        SELECT
+            u.Id            AS UserId,
+            u.TenantId,
+            u.Email,
+            u.PasswordHash,
+            u.IsActive      AS UserIsActive,
+            u.IsBlocked,
+
+            -- Tenant fields (NULL for platform users)
+            t.IsActive      AS TenantIsActive,
+            t.IsDeleted     AS TenantIsDeleted,
+
+            -- Latest active subscription end date (NULL for platform users)
+            (
+                SELECT TOP 1 s.PlanEndOn
+                FROM TenantSubscriptions s
+                WHERE s.TenantId  = u.TenantId
+                  AND s.IsActive  = 1
+                  AND s.IsDeleted = 0
+                  AND s.StatusId  = 1
+                ORDER BY s.PlanEndOn DESC
+            ) AS SubscriptionEndDate
+
+        FROM Users u
+        LEFT JOIN Tenants t ON u.TenantId = t.Id
+        WHERE u.Email     = @Email
+          AND u.IsDeleted = 0";
+
+            using var connection = _context.CreateConnection();
+            return await connection.QueryFirstOrDefaultAsync<LoginCheckDto>(sql, new { Email = email });
         }
 
         public async Task<Users?> GetByEmailAsync(string email)
@@ -95,7 +126,7 @@ WHERE u.Id = @UserId AND u.IsDeleted = 0;
 SELECT TOP 1
     sp.Name AS PlanName,
     s.StartDate,
-    s.EndDate,
+    s.PlanEndOn,
     s.StatusId
 FROM TenantSubscriptions s
 INNER JOIN SubscriptionPlans sp ON s.PlanId = sp.Id
@@ -186,6 +217,18 @@ AND (@TenantId IS NULL OR ur.TenantId = @TenantId)
 
             return result.ToList();
         }
+        public async Task UpdateLastLoginAsync(Guid userId)
+        {
+            var sql = @"
+        UPDATE Users
+        SET LastLoginAt = GETUTCDATE(),
+            ModifiedOn  = GETUTCDATE()
+        WHERE Id = @UserId";
+
+            using var connection = _context.CreateConnection();
+            await connection.ExecuteAsync(sql, new { UserId = userId });
+        }
+
 
     }
 }

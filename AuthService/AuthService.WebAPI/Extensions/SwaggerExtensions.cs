@@ -1,9 +1,4 @@
-﻿// ================================================================
-//  SwaggerExtensions.cs
-//  Path: AuthService.WebAPI/Extensions/SwaggerExtensions.cs
-//  Registers: Swagger UI + Bearer token security definition
-// ================================================================
-
+﻿
 namespace AuthService.WebAPI.Extensions
 {
     using Microsoft.OpenApi.Models;

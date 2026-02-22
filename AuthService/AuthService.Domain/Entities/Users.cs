@@ -10,6 +10,9 @@ namespace AuthService.Domain.Entities
     {
         public string Email { get; set; } = default!;
         public string PasswordHash { get; set; } = default!;
+
+        public string? Phone { get; set; }
+        public DateTime? LastLoginAt { get; set; }
         public bool IsActive { get; set; }
         public bool IsBlocked { get; set; }
     }
