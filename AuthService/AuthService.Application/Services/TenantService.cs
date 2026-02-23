@@ -1,4 +1,5 @@
-﻿using AuthService.Application.DTOs.GeneralDto.AuthService.Application.DTOs;
+﻿using AuthService.Application.DTOs.AuditDto;
+using AuthService.Application.DTOs.GeneralDto.AuthService.Application.DTOs;
 using AuthService.Application.DTOs.TenantDto;
 using AuthService.Application.Interfaces.IRepositories;
 using AuthService.Application.Interfaces.IServices;
@@ -10,14 +11,26 @@ using System.Threading.Tasks;
 
 namespace AuthService.Application.Services;
 
-    public class TenantService(ITenantRepository repository) : ITenantService
+    public class TenantService(ITenantRepository repository, IAuditService auditService) : ITenantService
     {
         private readonly ITenantRepository _repository = repository;
-        public async Task<GeneralResponseDto<string>> RegisterTenantAsync(RegisterTenantDto dto, Guid platformUserId)
-        {
-            await _repository.RegisterTenantAsync(dto, platformUserId);
+        private readonly IAuditService _auditService = auditService;
 
-            return GeneralResponseDto<string>.Success(201,"Tenant created successfully");
+    public async Task<GeneralResponseDto<string>> RegisterTenantAsync(RegisterTenantDto dto, Guid platformUserId)
+        {
+            await _repository.RegisterTenantAsync(dto, platformUserId); // ✅ Log audit
+        await _auditService.LogAsync(new WriteAuditLogDto
+        {
+            TenantId = null,                    // platform action, no tenant
+            UserId = platformUserId,
+            ServiceName = "IdentityService",
+            EntityName = "Tenant",
+            EntityId = Guid.NewGuid(),          // ideally return TenantId from SP
+            ActionId = 1,                       // 1 = Create
+            Before = null,
+            After = new { dto.Name, dto.Code, dto.AdminEmail }
+        });
+        return GeneralResponseDto<string>.Success(201,"Tenant created successfully");
         }
         public async Task<GeneralResponseDto<string>> VerifyTenantAsync(Guid tenantId,VerifyTenantDto dto,Guid userId,string? tokenTenantId,List<string> roles)
         {
@@ -82,8 +95,19 @@ namespace AuthService.Application.Services;
         public async Task<GeneralResponseDto<string>> SoftDeleteTenantAsync(Guid tenantId,Guid performedBy)
         {
             await _repository.SoftDeleteTenantAsync(tenantId, performedBy);
+        await _auditService.LogAsync(new WriteAuditLogDto
+        {
+            TenantId = tenantId,
+            UserId = performedBy,
+            ServiceName = "IdentityService",
+            EntityName = "Tenant",
+            EntityId = tenantId,
+            ActionId = 3,                       // 3 = Delete
+            Before = new { TenantId = tenantId },
+            After = null
+        });
 
-            return GeneralResponseDto<string>.Success(200, "Tenant deleted successfully");
+        return GeneralResponseDto<string>.Success(200, "Tenant deleted successfully");
         }
         public async Task<GeneralResponseDto<string>> ChangeTenantStatusAsync(Guid tenantId,byte statusId,Guid performedBy)
     {

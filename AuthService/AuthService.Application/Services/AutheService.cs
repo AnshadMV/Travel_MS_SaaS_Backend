@@ -1,8 +1,10 @@
-﻿using AuthService.Application.DTOs.AuthDto;
+﻿using AuthService.Application.DTOs.AuditDto;
+using AuthService.Application.DTOs.AuthDto;
 using AuthService.Application.DTOs.GeneralDto.AuthService.Application.DTOs;
 using AuthService.Application.Interfaces.IRepositories;
 using AuthService.Application.Interfaces.IServices;
 using AuthService.Domain.Entities;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using System;
@@ -17,22 +19,57 @@ namespace AuthService.Application.Services
     public class AutheService(
         IUserRepository userRepo,
         IRefreshTokenRepository refreshRepo,
-        IConfiguration config) : IAuthService
+        IConfiguration config,
+         IAuditService auditService,          
+    IHttpContextAccessor httpContext)
+        : IAuthService
     {
         private readonly IUserRepository _userRepo = userRepo;
         private readonly IRefreshTokenRepository _refreshRepo = refreshRepo;
         private readonly IConfiguration _config = config;
+        private readonly IAuditService _auditService = auditService;        // ✅
+        private readonly IHttpContextAccessor _httpContext = httpContext;    // ✅
 
         public async Task<GeneralResponseDto<AuthResponseDto>> LoginAsync(LoginRequestDto request)
         {
+            // Extract IP + Device for audit
+            var ip = _httpContext.HttpContext?.Connection.RemoteIpAddress?.ToString();
+            var deviceInfo = _httpContext.HttpContext?.Request.Headers["User-Agent"].ToString();
+
             var check = await _userRepo.GetLoginCheckAsync(request.Email);
 
-            // ── User checks (applies to everyone) ────────────────────────
+            // ── Failed login — user not found or blocked ─────────────
             if (check == null || check.IsBlocked)
+            {
+                // Log failed attempt if user exists at all
+                if (check != null)
+                {
+                    await _auditService.LogLoginAsync(new WriteLoginAuditDto
+                    {
+                        UserId = check.UserId,
+                        TenantId = check.TenantId,
+                        IpAddress = ip,
+                        DeviceInfo = deviceInfo,
+                        Status = "Failed"
+                    });
+                }
                 throw new UnauthorizedAccessException("Invalid credentials");
+            }
 
+
+            // ── Failed login — wrong password ─────────────────────────
             if (!BCrypt.Net.BCrypt.Verify(request.Password, check.PasswordHash))
+            {
+                await _auditService.LogLoginAsync(new WriteLoginAuditDto
+                {
+                    UserId = check.UserId,
+                    TenantId = check.TenantId,
+                    IpAddress = ip,
+                    DeviceInfo = deviceInfo,
+                    Status = "Failed"
+                });
                 throw new UnauthorizedAccessException("Invalid credentials");
+            }
 
             if (!check.UserIsActive)
                 throw new UnauthorizedAccessException("Your account is inactive");
@@ -49,7 +86,14 @@ namespace AuthService.Application.Services
 
             // ── All checks passed — update LastLoginAt + issue tokens ────
             await _userRepo.UpdateLastLoginAsync(check.UserId);
-
+            await _auditService.LogLoginAsync(new WriteLoginAuditDto
+            {
+                UserId = check.UserId,
+                TenantId = check.TenantId,
+                IpAddress = ip,
+                DeviceInfo = deviceInfo,
+                Status = "Success"                          // ✅
+            });
             // Map to Users entity for GenerateTokens (which needs Id + TenantId)
             var user = new Users
             {

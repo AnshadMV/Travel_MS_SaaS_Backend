@@ -10,7 +10,6 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddHostedService<SubscriptionRenewalJob>();
 
 var app = builder.Build();
-
 app.UseSwaggerIfDev();                         
 app.UseHttpsRedirection();
 app.UseRouting();
