@@ -5,7 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddSwaggerWithAuth();        
-builder.Services.AddApplicationServices();     
+builder.Services.AddApplicationServices(builder.Configuration);     
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddHostedService<SubscriptionRenewalJob>();
 

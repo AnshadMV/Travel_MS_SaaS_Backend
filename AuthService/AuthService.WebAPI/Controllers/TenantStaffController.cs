@@ -12,17 +12,13 @@ namespace AuthService.WebAPI.Controllers
     {
         private readonly IStaffService _staffService = staffService;
 
-        // TenantId always comes from JWT — never from the route/body
-        // This enforces tenant isolation: a TenantAdmin can only manage their own tenant
         private Guid CurrentUserId =>
             Guid.Parse(User.FindFirst("userId")!.Value);
 
         private Guid CurrentTenantId =>
             Guid.Parse(User.FindFirst("tenantId")!.Value);
 
-        // ── POST /api/tenant/staff/guides ─────────────────────────
-        // Roles: TenantAdmin
-        [HttpPost("guides")]
+        [HttpPost("guides/create")]
         public async Task<IActionResult> CreateGuide([FromBody] CreateGuideDto dto)
         {
             var result = await _staffService.CreateGuideAsync(
@@ -30,9 +26,7 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── POST /api/tenant/staff/travelers ──────────────────────
-        // Roles: TenantAdmin
-        [HttpPost("travelers")]
+        [HttpPost("travelers/create")]
         public async Task<IActionResult> CreateTraveler([FromBody] CreateTravelerDto dto)
         {
             var result = await _staffService.CreateTravelerAsync(
@@ -40,36 +34,28 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── GET /api/tenant/staff/guides ──────────────────────────
-        // Roles: TenantAdmin
-        [HttpGet("guides")]
+         [HttpGet("guides/getAll")]
         public async Task<IActionResult> GetGuides()
         {
             var result = await _staffService.GetGuidesAsync(CurrentTenantId);
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── GET /api/tenant/staff/travelers ───────────────────────
-        // Roles: TenantAdmin
-        [HttpGet("travelers")]
+        [HttpGet("travelers/getAll")]
         public async Task<IActionResult> GetTravelers()
         {
             var result = await _staffService.GetTravelersAsync(CurrentTenantId);
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── GET /api/tenant/staff/{userId} ────────────────────────
-        // Roles: TenantAdmin
-        [HttpGet("{userId:guid}")]
+        [HttpGet("{userId:guid}/staff/getbyId")]
         public async Task<IActionResult> GetStaffById(Guid userId)
         {
             var result = await _staffService.GetStaffByIdAsync(CurrentTenantId, userId);
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── PATCH /api/tenant/staff/{userId} ──────────────────────
-        // Roles: TenantAdmin
-        [HttpPatch("{userId:guid}")]
+        [HttpPatch("{userId:guid}/staff/update")]
         public async Task<IActionResult> UpdateStaff(Guid userId, [FromBody] UpdateStaffDto dto)
         {
             var result = await _staffService.UpdateStaffAsync(
@@ -77,9 +63,7 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── DELETE /api/tenant/staff/{userId} ─────────────────────
-        // Roles: TenantAdmin
-        [HttpDelete("{userId:guid}")]
+        [HttpDelete("{userId:guid}/staff/delete")]
         public async Task<IActionResult> DeleteStaff(Guid userId)
         {
             var result = await _staffService.DeleteStaffAsync(
@@ -87,8 +71,6 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── PUT /api/tenant/staff/{userId}/toggle-active ──────────
-        // Roles: TenantAdmin
         [HttpPut("{userId:guid}/toggle-active")]
         public async Task<IActionResult> ToggleStaffActive(Guid userId)
         {

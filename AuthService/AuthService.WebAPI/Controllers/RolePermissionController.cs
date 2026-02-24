@@ -19,7 +19,7 @@ namespace AuthService.WebAPI.Controllers
         // ── GET /api/platform/tenants/{tenantId}/roles ────────────
         // Shows all roles of a tenant with permission counts
         // Roles: PlatformSuperAdmin
-        [HttpGet]
+        [HttpGet("getAll")]
         public async Task<IActionResult> GetTenantRoles(Guid tenantId)
         {
             var result = await _service.GetTenantRolesAsync(tenantId);
@@ -29,18 +29,14 @@ namespace AuthService.WebAPI.Controllers
         // ── GET /api/platform/tenants/{tenantId}/roles/{roleId}/permissions
         // Shows assigned + available permissions for this role (checklist)
         // Roles: PlatformSuperAdmin
-        [HttpGet("{roleId:guid}/permissions")]
+        [HttpGet("{roleId:guid}/permissions/getByRole")]
         public async Task<IActionResult> GetRolePermissions(Guid tenantId, Guid roleId)
         {
             var result = await _service.GetRolePermissionsAsync(tenantId, roleId);
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── POST /api/platform/tenants/{tenantId}/roles/{roleId}/permissions
-        // Assign one or more permissions to a role
-        // Roles: PlatformSuperAdmin
-        // Body: { "permissionIds": ["guid1", "guid2"] }
-        [HttpPost("{roleId:guid}/permissions")]
+         [HttpPost("{roleId:guid}/permissions/assign")]
         public async Task<IActionResult> AssignPermissionsToRole(
             Guid tenantId,
             Guid roleId,
@@ -51,11 +47,7 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── DELETE /api/platform/tenants/{tenantId}/roles/{roleId}/permissions
-        // Revoke one or more permissions from a role
-        // Roles: PlatformSuperAdmin
-        // Body: { "permissionIds": ["guid1", "guid2"] }
-        [HttpDelete("{roleId:guid}/permissions")]
+       [HttpDelete("{roleId:guid}/permissions/delete")]
         public async Task<IActionResult> RevokePermissionsFromRole(
             Guid tenantId,
             Guid roleId,
@@ -66,7 +58,7 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        [HttpPost("global-assign")]
+        [HttpPost("permissions/global-assign")]
         public async Task<IActionResult> GlobalAssignPermission(string permissionCode,[FromBody] GlobalAssignDto dto)
         {
             var result = await _service.GlobalAssignPermissionAsync(
@@ -74,7 +66,7 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        [HttpDelete("global-revoke")]
+        [HttpDelete("permissions/global-revoke")]
         public async Task<IActionResult> GlobalRevokePermission(
     [FromBody] GlobalRevokeDto dto)
         {

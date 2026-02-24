@@ -1,7 +1,4 @@
-﻿// ================================================================
-// File: AuthService.WebAPI/Controllers/DefaultRolePermissionController.cs
-// ================================================================
-using AuthService.Application.DTOs.DefaultRolePermissionDto;
+﻿using AuthService.Application.DTOs.DefaultRolePermissionDto;
 using AuthService.Application.Interfaces.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AuthService.WebAPI.Controllers
 {
     [ApiController]
-    [Route("api/platform/default-permissions")]
+    [Route("api/platform/default-permissions/")]
     [Authorize]
     public class DefaultRolePermissionController(
         IDefaultRolePermissionService service) : ControllerBase
@@ -19,21 +16,18 @@ namespace AuthService.WebAPI.Controllers
         private Guid CurrentUserId =>
             Guid.Parse(User.FindFirst("userId")!.Value);
 
-        // ── GET /api/platform/default-permissions ─────────────────
-        // See current default permissions grouped by role
-        // Roles: PlatformSuperAdmin
+      
         [HttpGet]
+        [Route("getAll")]
         public async Task<IActionResult> GetAllDefaults()
         {
             var result = await _service.GetAllDefaultsAsync();
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── POST /api/platform/default-permissions ────────────────
-        // Add permissions to the default list for a role
-        // Roles: PlatformSuperAdmin
-        // Body: { "roleName": "TenantAdmin", "permissionIds": ["guid1"] }
         [HttpPost]
+        [Route("Add")]
+
         public async Task<IActionResult> AddDefaultPermissions(
             [FromBody] AddDefaultPermissionDto dto)
         {
@@ -41,11 +35,9 @@ namespace AuthService.WebAPI.Controllers
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── DELETE /api/platform/default-permissions ──────────────
-        // Remove permissions from the default list for a role
-        // Roles: PlatformSuperAdmin
-        // Body: { "roleName": "TenantAdmin", "permissionIds": ["guid1"] }
-        [HttpDelete]
+       [HttpDelete]
+        [Route("remove")]
+
         public async Task<IActionResult> RemoveDefaultPermissions(
             [FromBody] RemoveDefaultPermissionDto dto)
         {

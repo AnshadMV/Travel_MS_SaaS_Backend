@@ -15,7 +15,7 @@ namespace AuthService.WebAPI.Controllers
         private readonly ITenantService _tenantService = tenantService;
 
 
-        [HttpPost("tenants")]
+        [HttpPost("tenants/create")]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> RegisterTenant([FromForm] RegisterTenantDto dto)
         {
@@ -50,7 +50,7 @@ namespace AuthService.WebAPI.Controllers
 
 
         // Roles: PlatformSuperAdmin, PlatformSupport, MarketplaceManager
-        [HttpGet("tenants")]
+        [HttpGet("tenants/getAll")]
         public async Task<IActionResult> GetAllTenants()
         {
             var result = await _tenantService.GetAllTenantsAsync();
@@ -58,7 +58,7 @@ namespace AuthService.WebAPI.Controllers
         }
 
         // Roles: PlatformSuperAdmin, PlatformSupport, MarketplaceManager
-        [HttpGet("tenants/{tenantId:guid}")]
+        [HttpGet("tenants/{tenantId:guid}/getById")]
         public async Task<IActionResult> GetTenantById(Guid tenantId)
         {
             var result = await _tenantService.GetTenantByIdAsync(tenantId);
@@ -83,7 +83,7 @@ namespace AuthService.WebAPI.Controllers
 
 
         // Roles: PlatformSuperAdmin only
-        [HttpDelete("tenants/{tenantId:guid}")]
+        [HttpDelete("tenants/{tenantId:guid}/delete")]
         public async Task<IActionResult> DeleteTenant(Guid tenantId)
         {
             var performedBy = Guid.Parse(User.FindFirst("userId")!.Value);

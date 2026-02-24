@@ -6,11 +6,13 @@ namespace AuthService.WebAPI.Extensions
     using AuthService.Application.Services;
     using AuthService.Infrastructure.Dapper;
     using AuthService.Infrastructure.Repositories;
+    using AuthService.Infrastructure.Email;
+    using Microsoft.Extensions.Options;              
 
     public static class ServiceExtensions
     {
         public static IServiceCollection AddApplicationServices(
-            this IServiceCollection services)
+            this IServiceCollection services, IConfiguration configuration)
         {
             services.AddScoped<DapperContext>();
             services.AddHttpContextAccessor();   //IP/Device capturing
@@ -35,6 +37,14 @@ namespace AuthService.WebAPI.Extensions
             services.AddScoped<IRolePermissionService, RolePermissionService>();
             services.AddScoped<IDefaultRolePermissionService, DefaultRolePermissionService>();
             services.AddScoped<IAuditService, AuditService>();
+
+
+
+            // OTP + Email related services 
+            services.AddScoped<IOtpRepository, OtpRepository>();
+            services.AddScoped<IOtpService, OtpService>();
+            services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
+            services.AddScoped<IEmailService, SmtpEmailService>();
 
             return services;
         }
