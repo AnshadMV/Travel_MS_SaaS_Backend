@@ -1,4 +1,5 @@
-﻿using AuthService.Application.DTOs.OtpDto;
+﻿using AuthService.Application.DTOs.GeneralDto.AuthService.Application.DTOs;
+using AuthService.Application.DTOs.OtpDto;
 using AuthService.Application.Interfaces.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,18 +23,22 @@ namespace AuthService.WebAPI.Controllers
         [HttpPost("api/tenant/email/send-otp")]
         public async Task<IActionResult> SendVerificationOtp()
         {
-            var result = await _otpService.SendVerificationOtpAsync(
-                CurrentUserId, CurrentTenantId);
+            var tenantClaim = User.FindFirst("tenantId")?.Value;
+            if (string.IsNullOrEmpty(tenantClaim) || !Guid.TryParse(tenantClaim, out var tenantId))
+                return StatusCode(403, GeneralResponseDto<object>.Failure(403, "Not a tenant user"));
+
+            var result = await _otpService.SendVerificationOtpAsync(CurrentUserId, tenantId);
             return StatusCode(result.StatusCode, result);
         }
 
-        // ── POST /api/tenant/email/verify-otp ────────────────────
-        // TenantAdmin submits OTP received in email
         [HttpPost("api/tenant/email/verify-otp")]
         public async Task<IActionResult> VerifyEmailOtp([FromBody] VerifyOtpDto dto)
         {
-            var result = await _otpService.VerifyEmailOtpAsync(
-                CurrentUserId, CurrentTenantId, dto);
+            var tenantClaim = User.FindFirst("tenantId")?.Value;
+            if (string.IsNullOrEmpty(tenantClaim) || !Guid.TryParse(tenantClaim, out var tenantId))
+                return StatusCode(403, GeneralResponseDto<object>.Failure(403, "Not a tenant user"));
+
+            var result = await _otpService.VerifyEmailOtpAsync(CurrentUserId, tenantId, dto);
             return StatusCode(result.StatusCode, result);
         }
 

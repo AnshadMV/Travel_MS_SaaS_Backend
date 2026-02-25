@@ -13,8 +13,7 @@ namespace AuthService.WebAPI.Extensions
         public static WebApplication UseCustomMiddlewares(
             this WebApplication app)
         {
-            // ── Order is critical — do NOT rearrange ──────────────────
-            app.UseGlobalExceptionMiddleware();          // 1. catch all exceptions
+            app.UseMiddleware<GlobalExceptionMiddleware>();         // 1. catch all exceptions
 
             app.UseAuthentication();                     // 2. decode JWT → User claims
 
@@ -22,7 +21,7 @@ namespace AuthService.WebAPI.Extensions
                                                          //    unverified tenants
 
             app.UseMiddleware<SubscriptionValidationMiddleware>(); // 4. block expired subscription
-
+            //app.UseMiddleware<TenantVerificationMiddleware>();
             app.UseMiddleware<EmailAuthorizationMiddleware>();     // 5. permission per endpoint
 
             app.UseAuthorization();                      // 6. [Authorize] attribute

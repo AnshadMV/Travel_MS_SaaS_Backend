@@ -416,7 +416,15 @@ AND u.TenantId IS NOT NULL;";
             await using var connection = new SqlConnection(_connectionString);
             await connection.ExecuteAsync(sql, new { TenantId = tenantId, PerformedBy = performedBy });
         }
-
+        public async Task<TenantStatusDto?> GetTenantStatusAsync(Guid tenantId)
+        {
+            await using var connection = new SqlConnection(_connectionString);
+            return await connection.QueryFirstOrDefaultAsync<TenantStatusDto>(@"
+        SELECT IsActive, IsDeleted, IsVerified
+        FROM Tenants
+        WHERE Id = @TenantId",
+                new { TenantId = tenantId });
+        }
 
     }
 

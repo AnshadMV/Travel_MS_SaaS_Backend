@@ -1,5 +1,8 @@
-﻿using AuthService.Application.DTOs.StaffDto;
+﻿using AuthService.Application.DTOs.GeneralDto.AuthService.Application.DTOs;
+using AuthService.Application.DTOs.StaffDto;
+using AuthService.Application.DTOs.TenantDto;
 using AuthService.Application.Interfaces.IServices;
+using AuthService.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,6 +21,7 @@ namespace AuthService.WebAPI.Controllers
         private Guid CurrentTenantId =>
             Guid.Parse(User.FindFirst("tenantId")!.Value);
 
+        
         [HttpPost("guides/create")]
         public async Task<IActionResult> CreateGuide([FromBody] CreateGuideDto dto)
         {

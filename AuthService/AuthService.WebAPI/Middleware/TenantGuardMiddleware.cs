@@ -11,7 +11,12 @@
     {
         private readonly RequestDelegate _next = next;
         private readonly ILogger<TenantGuardMiddleware> _logger = logger;
-
+        private static readonly string[] _unverifiedAllowedPaths =
+[
+    "/api/auth",
+    "/api/tenant/email/send-otp",
+    "/api/tenant/email/verify-otp"
+];
         public async Task InvokeAsync(HttpContext context, DapperContext db)
         {
             // ── 1. Skip if not authenticated (let auth middleware handle it)
@@ -72,13 +77,10 @@
             if (!tenant.IsVerified)
             {
                 var path = context.Request.Path.Value?.ToLower() ?? "";
-                var isAuthRoute = path.StartsWith("/api/auth");
-
-                if (!isAuthRoute)
+                if (!_unverifiedAllowedPaths.Any(p => path.StartsWith(p)))
                 {
-                    _logger.LogWarning(
-                        "TenantGuard: TenantId {TenantId} is not verified", tenantId);
-                    await WriteForbidden(context, "Tenant is not verified. Contact platform admin.");
+                    _logger.LogWarning("TenantGuard: TenantId {TenantId} is not verified", tenantId);
+                    await WriteForbidden(context, "Tenant email is not verified. Please verify your email first.");
                     return;
                 }
             }

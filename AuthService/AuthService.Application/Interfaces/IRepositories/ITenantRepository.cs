@@ -18,7 +18,7 @@ namespace AuthService.Application.Interfaces.IRepositories
         Task ChangeTenantStatusAsync(Guid tenantId, byte statusId, Guid performedBy);
 
         Task SoftDeleteTenantAsync(Guid tenantId, Guid performedBy);
-
+        Task<TenantStatusDto?> GetTenantStatusAsync(Guid tenantId);
 
     }
 

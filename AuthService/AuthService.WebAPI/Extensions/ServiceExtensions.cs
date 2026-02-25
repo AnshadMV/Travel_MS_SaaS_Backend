@@ -7,7 +7,8 @@ namespace AuthService.WebAPI.Extensions
     using AuthService.Infrastructure.Dapper;
     using AuthService.Infrastructure.Repositories;
     using AuthService.Infrastructure.Email;
-    using Microsoft.Extensions.Options;              
+    using Microsoft.Extensions.Options;
+    using AuthService.Infrastructure.Service;
 
     public static class ServiceExtensions
     {
@@ -46,6 +47,14 @@ namespace AuthService.WebAPI.Extensions
             services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
             services.AddScoped<IEmailService, SmtpEmailService>();
 
+
+
+            services.Configure<OAuthSettings>(
+    configuration.GetSection("OAuth"));              
+
+            services.AddHttpClient<IGoogleAuthProvider, GoogleAuthProvider>(); 
+
+            services.AddScoped<IOAuthService, OAuthService>();  
             return services;
         }
     }

@@ -26,7 +26,7 @@ namespace AuthService.Application.DTOs.TenantDto
         [DefaultValue("Signature")]
 
         public string? VerificationText { get; set; }
-        [DefaultValue(1)]
+        [System.Text.Json.Serialization.JsonIgnore]
 
         public byte VerificationLevel { get; set; }
     }

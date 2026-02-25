@@ -1,4 +1,5 @@
-﻿using AuthService.Application.DTOs.TenantDto;
+﻿using AuthService.Application.DTOs.GeneralDto.AuthService.Application.DTOs;
+using AuthService.Application.DTOs.TenantDto;
 using AuthService.Application.Interfaces.IServices;
 using AuthService.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +15,23 @@ namespace AuthService.WebAPI.Controllers
     {
         private readonly ITenantService _tenantService = tenantService;
 
+        [HttpPost("tenants/verification/submit")]
+        [Authorize]
+        public async Task<IActionResult> SubmitVerificationDetails([FromBody] VerifyTenantDto dto)
+        {
+            var userId = Guid.Parse(User.FindFirst("userId")!.Value);
+            var tenantClaim = User.FindFirst("tenantId")?.Value;
+
+            if (string.IsNullOrEmpty(tenantClaim) || !Guid.TryParse(tenantClaim, out var tenantId))
+                return StatusCode(403, GeneralResponseDto<object>.Failure(403, "Not a tenant user"));
+
+            var roles = User.FindAll(System.Security.Claims.ClaimTypes.Role)
+                            .Select(c => c.Value)
+                            .ToList();
+
+            var result = await _tenantService.SubmitTenantVerificationDetailsAsync(tenantId, dto, userId, roles);
+            return StatusCode(result.StatusCode, result);
+        }
 
         [HttpPost("tenants/create")]
         [Consumes("multipart/form-data")]

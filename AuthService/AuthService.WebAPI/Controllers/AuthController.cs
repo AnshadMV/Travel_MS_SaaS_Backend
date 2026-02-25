@@ -8,9 +8,10 @@ namespace AuthService.WebAPI.Controllers
 {
     [ApiController]
     [Route("api/auth")]
-    public class AuthController(IAuthService service) : ControllerBase
+    public class AuthController(IAuthService service, IOAuthService oauthService) : ControllerBase
     {
         private readonly IAuthService _service = service;
+        private readonly IOAuthService _oauthService = oauthService;
 
 
 
@@ -51,8 +52,23 @@ namespace AuthService.WebAPI.Controllers
 
             return StatusCode(response.StatusCode, response);
         }
+        [HttpGet("oauth/google")]
+        [AllowAnonymous]
+        public IActionResult GoogleLogin()
+        {
+            var url = _oauthService.GetGoogleAuthUrl();
+            return Ok(new { redirectUrl = url });
+        }
+        [HttpGet("oauth/google/callback")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GoogleCallback([FromQuery] string code)
+        {
+            if (string.IsNullOrEmpty(code))
+                return BadRequest(new { message = "Authorization code is missing" });
 
-
+            var result = await _oauthService.GoogleCallbackAsync(code);
+            return StatusCode(result.StatusCode, result);
+        }
     }
 
 }

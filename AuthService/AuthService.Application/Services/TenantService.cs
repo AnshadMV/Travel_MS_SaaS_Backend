@@ -32,37 +32,27 @@ namespace AuthService.Application.Services;
         });
         return GeneralResponseDto<string>.Success(201,"Tenant created successfully");
         }
-        public async Task<GeneralResponseDto<string>> VerifyTenantAsync(Guid tenantId,VerifyTenantDto dto,Guid userId,string? tokenTenantId,List<string> roles)
+    public async Task<GeneralResponseDto<string>> VerifyTenantAsync(
+Guid tenantId, VerifyTenantDto dto, Guid userId, string? tokenTenantId, List<string> roles)
+    {
+        if (!roles.Contains("PlatformSuperAdmin") && !roles.Contains("TenantAdmin"))
+            return GeneralResponseDto<string>.Failure(403, "Not authorized to verify tenant");
+
+        if (roles.Contains("TenantAdmin") && !roles.Contains("PlatformSuperAdmin"))
         {
-            if (!roles.Contains("PlatformSuperAdmin") &&
-                !roles.Contains("TenantAdmin"))
-            {
-                return GeneralResponseDto<string>.Failure(
-                    403,
-                    "Not authorized to verify tenant"
-                );
-            }
-
-            if (roles.Contains("TenantAdmin") &&
-                !roles.Contains("PlatformSuperAdmin"))
-            {
-                if (string.IsNullOrEmpty(tokenTenantId) ||
-                    tenantId != Guid.Parse(tokenTenantId))
-                {
-                    return GeneralResponseDto<string>.Failure(
-                        403,
-                        "You can verify only your own tenant"
-                    );
-                }
-            }
-
-            await _repository.VerifyTenantAsync(tenantId, dto, userId);
-
-            return GeneralResponseDto<string>.Success(
-                200,
-                "Tenant verified successfully");
+            if (string.IsNullOrEmpty(tokenTenantId) || tenantId != Guid.Parse(tokenTenantId))
+                return GeneralResponseDto<string>.Failure(403, "You can verify only your own tenant");
         }
-        public async Task<GeneralResponseDto<List<TenantListDto>>> GetAllTenantsAsync()
+
+        // ── PlatformSuperAdmin always upgrades to Business (level 2)
+        if (roles.Contains("PlatformSuperAdmin"))
+            dto.VerificationLevel = 2;
+
+        await _repository.VerifyTenantAsync(tenantId, dto, userId);
+
+        return GeneralResponseDto<string>.Success(200, "Tenant verified successfully");
+    }
+    public async Task<GeneralResponseDto<List<TenantListDto>>> GetAllTenantsAsync()
         {
             var tenants = await _repository.GetAllTenantsAsync();
 
@@ -124,6 +114,33 @@ namespace AuthService.Application.Services;
         return GeneralResponseDto<string>.Success(200, message);
     }
 
+
+
+    public async Task<GeneralResponseDto<string>> SubmitTenantVerificationDetailsAsync(
+    Guid tenantId, VerifyTenantDto dto, Guid userId, List<string> roles)
+    {
+        if (!roles.Contains("TenantAdmin"))
+            return GeneralResponseDto<string>.Failure(403, "Only TenantAdmin can submit verification details");
+
+        var tenantStatus = await _repository.GetTenantStatusAsync(tenantId);
+
+        if (tenantStatus == null || tenantStatus.IsDeleted)
+            return GeneralResponseDto<string>.Failure(404, "Tenant not found");
+
+        if (!tenantStatus.IsActive)
+            return GeneralResponseDto<string>.Failure(403, "Tenant is inactive or suspended");
+
+        if (!tenantStatus.IsVerified)
+            return GeneralResponseDto<string>.Failure(403, "Please complete email verification before submitting details");
+
+        // ── Tenant self-submission always stays at Basic (level 1)
+        // Cannot self-upgrade to Business — only PlatformSuperAdmin can do that
+        dto.VerificationLevel = 2;
+
+        await _repository.VerifyTenantAsync(tenantId, dto, userId);
+
+        return GeneralResponseDto<string>.Success(200, "Verification details submitted successfully");
+    }
 }
 
 

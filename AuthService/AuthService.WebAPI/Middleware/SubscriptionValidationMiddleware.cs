@@ -5,14 +5,9 @@ using System.Text.Json;
 
 namespace AuthService.WebAPI.Middleware;
 
-public class SubscriptionValidationMiddleware
+public class SubscriptionValidationMiddleware(RequestDelegate next)
 {
-    private readonly RequestDelegate _next;
-
-    public SubscriptionValidationMiddleware(RequestDelegate next)
-    {
-        _next = next;
-    }
+    private readonly RequestDelegate _next = next;
 
     public async Task InvokeAsync(HttpContext context, DapperContext db)
     {
@@ -30,7 +25,15 @@ public class SubscriptionValidationMiddleware
             await _next(context);
             return;
         }
-
+        var path = context.Request.Path.Value?.ToLower() ?? "";
+        if (path.StartsWith("/api/auth") ||
+            path.StartsWith("/api/tenant/email/send-otp") ||
+            path.StartsWith("/api/tenant/email/verify-otp") ||
+            path.StartsWith("/swagger"))
+        {
+            await _next(context);
+            return;
+        }
         if (!Guid.TryParse(tenantClaim, out var tenantId))
         {
             await WriteForbidden(context, "Invalid tenant");

@@ -18,7 +18,8 @@ namespace AuthService.Application.Interfaces.IServices
         Task<GeneralResponseDto<string>> ChangeTenantStatusAsync(Guid tenantId, byte statusId, Guid performedBy);
         Task<GeneralResponseDto<string>> SoftDeleteTenantAsync(Guid tenantId, Guid performedBy);
 
-
+        Task<GeneralResponseDto<string>> SubmitTenantVerificationDetailsAsync(
+    Guid tenantId, VerifyTenantDto dto, Guid userId, List<string> roles);
     }
 
 }
