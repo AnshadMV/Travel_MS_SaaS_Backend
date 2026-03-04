@@ -1,7 +1,11 @@
+using ApiGateway.WebApi.Health;
 using ApiGateway.WebApi.Middleware;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -15,6 +19,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = false,         
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
+            ValidIssuer = config["Jwt:Issuer"],            
+            ValidAudience = config["Jwt:Audience"],
             ClockSkew = TimeSpan.Zero,       
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(config["Jwt:Key"]!))  
@@ -22,7 +28,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 builder.Services.AddMemoryCache();
-
 builder.Services.AddCors(opt =>
     opt.AddPolicy("GatewayCors", policy =>
         policy
@@ -31,6 +36,22 @@ builder.Services.AddCors(opt =>
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()));
+
+
+builder.Services.AddHttpClient("HealthCheck")
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback =
+            HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+    });
+
+builder.Services.AddHealthChecks()
+    .AddCheck<CoreServiceHealthCheck>("CoreService",
+        failureStatus: HealthStatus.Unhealthy,
+        tags: ["downstream"])
+    .AddCheck<TenantServiceHealthCheck>("TenantService",
+        failureStatus: HealthStatus.Unhealthy,
+        tags: ["downstream"]);
 
 
 builder.Services.AddEndpointsApiExplorer();
@@ -85,33 +106,37 @@ builder.Services.AddSwaggerGen(c =>
         }] = []
     });
 });
-// In builder.Services section:
 builder.Services.AddHttpClient("NoSslValidation")
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
     {
         ServerCertificateCustomValidationCallback =
             HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
     });
+
 builder.Services
     .AddReverseProxy()
     .LoadFromConfig(config.GetSection("ReverseProxy"))
-    .ConfigureHttpClient((_, handler) =>
+    .ConfigureHttpClient((_, handler) =>  //This is only done in development because:downstream services are running locally, use self-signed certificates, In production, I need to use valid, trusted certificates (e.g., from a CA or via tools like Let's Encrypt).
+
     {
+        // method of YARP to customize HTTP client that YARP uses to forward requests to backend (downstream) services.
+        // HTTP client will not check whether the SSL/TLS certificate of the downstream service is valid, trusted, or properly signed.
         handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
     });
 
 
+
+builder.Services.AddSingleton<CoreServiceHealthCheck>();
+builder.Services.AddSingleton<TenantServiceHealthCheck>();
 var app = builder.Build();
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
-// ?? Swagger UI with dropdown to switch between services ????????????????
 app.UseSwagger();
 app.MapGet("/swagger-proxy/core/swagger.json", async (IHttpClientFactory factory) =>
 {
     var client = factory.CreateClient("NoSslValidation");
     var json = await client.GetStringAsync($"{config["Downstream:CoreService"]}/swagger/v1/swagger.json");
-    // Normalize openapi version for Swagger UI compatibility
     json = json.Replace("\"openapi\": \"3.0.4\"", "\"openapi\": \"3.0.1\"");
     return Results.Content(json, "application/json");
 }).AllowAnonymous();
@@ -141,13 +166,45 @@ app.UseMiddleware<JwtForwardingMiddleware>();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
 
-app.MapReverseProxy();
+app.MapReverseProxy(); //wires YARP into the ASP.NET Core request pipeline as a terminal middleware.
 
-app.MapGet("/gateway/health", () => Results.Ok(new
+app.MapHealthChecks("/gateway/health", new HealthCheckOptions
 {
-    Status = "Healthy",
-    Service = "API Gateway",
-    Timestamp = DateTime.UtcNow
-})).AllowAnonymous();
+    AllowCachingResponses = false,
+    ResponseWriter = WriteHealthResponse
+}).AllowAnonymous();
+
+static async Task WriteHealthResponse(HttpContext context, HealthReport report)
+{
+    context.Response.ContentType = "application/json";
+    context.Response.StatusCode = report.Status == HealthStatus.Healthy ? 200 : 503;
+
+    var result = new
+    {
+        status = report.Status.ToString(),
+        timestamp = DateTime.UtcNow,
+        service = "API Gateway",
+        totalDuration = report.TotalDuration.TotalMilliseconds + "ms",
+        checks = report.Entries.Select(e => new
+        {
+            name = e.Key,
+            status = e.Value.Status.ToString(),
+            description = e.Value.Description,
+            duration = e.Value.Duration.TotalMilliseconds + "ms",
+            error = e.Value.Exception?.Message
+        })
+    };
+
+    await context.Response.WriteAsync(
+        JsonSerializer.Serialize(result, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            DefaultIgnoreCondition =
+                System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        }));
+}
+
+
+
 
 app.Run();

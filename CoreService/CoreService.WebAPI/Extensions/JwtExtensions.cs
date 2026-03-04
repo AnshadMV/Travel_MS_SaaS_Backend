@@ -70,6 +70,8 @@ namespace CoreService.WebAPI.Extensions
                         ValidateIssuerSigningKey = true,
                         RoleClaimType = ClaimTypes.Role,
                         NameClaimType = ClaimTypes.Email,
+                        ValidIssuer = configuration["Jwt:Issuer"],  // ← "TravelERP"
+                        ValidAudience = configuration["Jwt:Audience"],// ← "TravelERPClients"
                         ClockSkew = TimeSpan.Zero,
                         IssuerSigningKey = new SymmetricSecurityKey(
                             Encoding.UTF8.GetBytes(jwtKey))

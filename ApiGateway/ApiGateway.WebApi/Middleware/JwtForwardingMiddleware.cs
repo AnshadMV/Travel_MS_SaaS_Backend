@@ -3,14 +3,14 @@ using System.Security.Claims;
 
 namespace ApiGateway.WebApi.Middleware
 {
-    /// <summary>
-    /// Validates JWT once at the gateway.
-    /// Extracts userId / tenantId / role → forwards as X- headers to downstream services.
-    /// Downstream services TRUST these headers instead of re-validating JWT.
-    /// </summary>
+     //<summary>
+     //Validates JWT once at the gateway.
+     //Extracts userId / tenantId / role → forwards as X- headers to downstream services.
+     //Downstream services TRUST these headers instead of re-validating JWT.
+     //</summary>
     public class JwtForwardingMiddleware(
         RequestDelegate next,
-        IConfiguration config)
+        IConfiguration config )
     {
         private static readonly string[] _publicPaths =
         [

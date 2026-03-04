@@ -1,6 +1,4 @@
-﻿// File: CoreService.Infrastructure/BackgroundJobs/SubscriptionRenewalJob.cs
-
-using Dapper;
+﻿using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -29,8 +27,6 @@ namespace CoreService.Infrastructure.BackgroundJobs
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
-
-                    // ✅ Use IConfiguration directly — same pattern as SubscriptionRepository
                     var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
                     var connectionString = config.GetConnectionString("Default")!;
 
@@ -38,16 +34,13 @@ namespace CoreService.Infrastructure.BackgroundJobs
                     await connection.ExecuteAsync(
                         "EXEC sp_ProcessExpiredSubscriptions",
                         commandTimeout: 60);
-
                     _logger.LogInformation("SubscriptionRenewalJob ran at {Time}", DateTime.UtcNow);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "SubscriptionRenewalJob failed");
                 }
-
-                // Run once every 24 hours
-                await Task.Delay(TimeSpan.FromHours(24), stoppingToken);
+                await Task.Delay(TimeSpan.FromHours(24), stoppingToken);// Run once every 24 hours
             }
         }
     }
