@@ -12,6 +12,12 @@ namespace CoreService.WebAPI.Extensions
 
             services.AddSwaggerGen(c =>
             {
+                c.SwaggerDoc("v1", new()
+                {
+                    Title = "CoreService — Auth & Platform",
+                    Version = "v1",
+                    Description = "Auth, Tenant Management, Subscriptions, Permissions, Audit"
+                });
                 c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                 {
                     Name = "Authorization",
@@ -47,7 +53,7 @@ namespace CoreService.WebAPI.Extensions
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();
-                app.UseSwaggerUI();  // ← calls the real Swashbuckle extension
+                app.UseSwaggerUI(); 
             }
 
             return app;

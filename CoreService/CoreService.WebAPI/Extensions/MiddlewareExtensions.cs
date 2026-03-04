@@ -16,6 +16,7 @@ namespace CoreService.WebAPI.Extensions
             app.UseMiddleware<GlobalExceptionMiddleware>();         // 1. catch all exceptions
 
             app.UseAuthentication();                     // 2. decode JWT → User claims
+            app.UseMiddleware<GatewayAuthMiddleware>();      // 6. Gateway secret + inject User claims
 
             app.UseMiddleware<TenantGuardMiddleware>();  // 3. block invalid/suspended/
                                                          //    unverified tenants

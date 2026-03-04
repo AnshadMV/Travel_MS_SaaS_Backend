@@ -11,17 +11,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     {
         options.TokenValidationParameters = new TokenValidationParameters
         {
-            ValidateIssuer = true,
-            ValidateAudience = true,
+            ValidateIssuer = false,           
+            ValidateAudience = false,         
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = config["Jwt:Issuer"],
-            ValidAudience = config["Jwt:Audience"],
+            ClockSkew = TimeSpan.Zero,       
             IssuerSigningKey = new SymmetricSecurityKey(
-                                          Encoding.UTF8.GetBytes(config["Jwt:Secret"]!))
+                Encoding.UTF8.GetBytes(config["Jwt:Key"]!))  
         };
     });
-
 builder.Services.AddAuthorization();
 builder.Services.AddMemoryCache();
 
@@ -34,7 +32,7 @@ builder.Services.AddCors(opt =>
             .AllowAnyMethod()
             .AllowCredentials()));
 
-// ?? Swagger with MULTIPLE documents ???????????????????????????????????
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -87,10 +85,21 @@ builder.Services.AddSwaggerGen(c =>
         }] = []
     });
 });
-
+// In builder.Services section:
+builder.Services.AddHttpClient("NoSslValidation")
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback =
+            HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+    });
 builder.Services
     .AddReverseProxy()
-    .LoadFromConfig(config.GetSection("ReverseProxy"));
+    .LoadFromConfig(config.GetSection("ReverseProxy"))
+    .ConfigureHttpClient((_, handler) =>
+    {
+        handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+    });
+
 
 var app = builder.Build();
 
@@ -98,18 +107,28 @@ app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // ?? Swagger UI with dropdown to switch between services ????????????????
 app.UseSwagger();
+app.MapGet("/swagger-proxy/core/swagger.json", async (IHttpClientFactory factory) =>
+{
+    var client = factory.CreateClient("NoSslValidation");
+    var json = await client.GetStringAsync($"{config["Downstream:CoreService"]}/swagger/v1/swagger.json");
+    // Normalize openapi version for Swagger UI compatibility
+    json = json.Replace("\"openapi\": \"3.0.4\"", "\"openapi\": \"3.0.1\"");
+    return Results.Content(json, "application/json");
+}).AllowAnonymous();
+
+app.MapGet("/swagger-proxy/tenant/swagger.json", async (IHttpClientFactory factory) =>
+{
+    var client = factory.CreateClient("NoSslValidation");
+
+    var json = await client.GetStringAsync($"{config["Downstream:TenantService"]}/swagger/v1/swagger.json");
+    return Results.Content(json, "application/json");
+}).AllowAnonymous();
+
 app.UseSwaggerUI(c =>
 {
-    c.SwaggerEndpoint("/swagger/gateway/swagger.json", "?? API Gateway");
-
-    c.SwaggerEndpoint(
-        $"{config["Downstream:CoreService"]}/swagger/v1/swagger.json",
-        "?? CoreService — Auth & Platform");
-
-    c.SwaggerEndpoint(
-        $"{config["Downstream:TenantService"]}/swagger/v1/swagger.json",
-        "?? TenantService — ERP & Operations");
-
+    c.SwaggerEndpoint("/swagger/gateway/swagger.json", "API Gateway");
+    c.SwaggerEndpoint("/swagger-proxy/core/swagger.json", "CoreService");
+    c.SwaggerEndpoint("/swagger-proxy/tenant/swagger.json", "TenantService");
     c.RoutePrefix = "swagger";
     c.DisplayRequestDuration();
     c.DefaultModelsExpandDepth(-1);
