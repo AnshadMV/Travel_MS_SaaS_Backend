@@ -1,32 +1,38 @@
-﻿namespace CoreService.WebAPI.Middleware
-{
-    using CoreService.Application.DTOs.GeneralDto.CoreService.Application.DTOs;
-    using CoreService.Infrastructure.Dapper;
-    using Dapper;
-    using System.Text.Json;
+﻿
+using CoreService.Application.DTOs.CacheDto;
+using CoreService.Application.DTOs.GeneralDto.CoreService.Application.DTOs;
+using CoreService.Application.Interfaces.IServices;
+using CoreService.Infrastructure.Dapper;
+using Dapper;
+using System.Text.Json;
 
+namespace CoreService.WebAPI.Middleware
+{
     public class TenantGuardMiddleware(
         RequestDelegate next,
         ILogger<TenantGuardMiddleware> logger)
     {
         private readonly RequestDelegate _next = next;
-        private readonly ILogger<TenantGuardMiddleware> _logger = logger;
         private static readonly string[] _unverifiedAllowedPaths =
-[
-    "/api/auth",
-    "/api/tenant/email/send-otp",
-    "/api/tenant/email/verify-otp"
-];
-        public async Task InvokeAsync(HttpContext context, DapperContext db)
+        [
+            "/api/auth",
+            "/api/tenant/email/send-otp",
+            "/api/tenant/email/verify-otp"
+        ];
+
+        private static readonly TimeSpan CacheExpiry = TimeSpan.FromMinutes(5);
+
+        public async Task InvokeAsync(
+            HttpContext context,
+            DapperContext db,
+            IRedisCacheService redisCache)
         {
-            // ── 1. Skip if not authenticated (let auth middleware handle it)
             if (!context.User.Identity?.IsAuthenticated ?? true)
             {
                 await _next(context);
                 return;
             }
 
-            // ── 2. Skip if no tenantId claim (PlatformSuperAdmin / platform users)
             var tenantClaim = context.User.FindFirst("tenantId")?.Value;
             if (string.IsNullOrEmpty(tenantClaim))
             {
@@ -34,59 +40,71 @@
                 return;
             }
 
-            // ── 3. TenantId must be a valid GUID
             if (!Guid.TryParse(tenantClaim, out var tenantId))
             {
                 await WriteForbidden(context, "Invalid tenant identifier in token");
                 return;
             }
 
-            using var connection = db.CreateConnection();
+            var cacheKey = $"tenant:status:{tenantId}";
 
-            // ── 4. Single query — fetch all 3 checks at once (1 DB round trip)
-            var sql = @"
-                SELECT
-                    t.IsDeleted,
-                    t.IsActive,
-                    t.IsVerified
-                FROM Tenants t
-                WHERE t.Id = @TenantId";
+            // ── Try Redis first ───────────────────────────────────
+            var cached = await redisCache.GetAsync<TenantCacheDto>(cacheKey);
 
-            var tenant = await connection.QueryFirstOrDefaultAsync<TenantStatusResult>(
-                sql, new { TenantId = tenantId });
-
-            // ── CHECK A: Tenant must exist and not be soft-deleted
-            if (tenant == null || tenant.IsDeleted)
+            if (cached is null)
             {
-                _logger.LogWarning(
-                    "TenantGuard: TenantId {TenantId} not found or deleted", tenantId);
+                // ── Cache miss → hit DB ───────────────────────────
+                using var connection = db.CreateConnection();
+                var sql = @"
+                    SELECT t.IsDeleted, t.IsActive, t.IsVerified
+                    FROM Tenants t
+                    WHERE t.Id = @TenantId";
+
+                var tenant = await connection.QueryFirstOrDefaultAsync<TenantCacheDto>(
+                    sql, new { TenantId = tenantId });
+
+                if (tenant is null)
+                {
+                    await WriteForbidden(context, "Tenant not found");
+                    return;
+                }
+
+                tenant.CachedAt = DateTime.UtcNow;
+                await redisCache.SetAsync(cacheKey, tenant, CacheExpiry);
+                cached = tenant;
+
+                logger.LogDebug("TenantGuard: cache MISS for {TenantId} — loaded from DB", tenantId);
+            }
+            else
+            {
+                logger.LogDebug("TenantGuard: cache HIT for {TenantId}", tenantId);
+            }
+
+            // ── Guards (same logic as before, now from cache) ─────
+            if (cached.IsDeleted)
+            {
                 await WriteForbidden(context, "Tenant not found");
                 return;
             }
 
-            // ── CHECK B: Tenant must be active (IsActive = 1)
-            if (!tenant.IsActive)
+            if (!cached.IsActive)
             {
-                _logger.LogWarning(
-                    "TenantGuard: TenantId {TenantId} is inactive/suspended", tenantId);
+                logger.LogWarning("TenantGuard: TenantId {TenantId} is suspended", tenantId);
                 await WriteForbidden(context, "Tenant is suspended or inactive");
                 return;
             }
 
-            // ── CHECK C: Tenant must be verified (IsVerified = 1)
-            if (!tenant.IsVerified)
+            if (!cached.IsVerified)
             {
                 var path = context.Request.Path.Value?.ToLower() ?? "";
                 if (!_unverifiedAllowedPaths.Any(p => path.StartsWith(p)))
                 {
-                    _logger.LogWarning("TenantGuard: TenantId {TenantId} is not verified", tenantId);
+                    logger.LogWarning("TenantGuard: TenantId {TenantId} is not verified", tenantId);
                     await WriteForbidden(context, "Tenant email is not verified. Please verify your email first.");
                     return;
                 }
             }
 
-
-            // ── All checks passed — continue pipeline
             await _next(context);
         }
 
@@ -94,19 +112,8 @@
         {
             context.Response.StatusCode = 403;
             context.Response.ContentType = "application/json";
-
             var response = GeneralResponseDto<object>.Failure(403, message);
-
-            await context.Response.WriteAsync(
-                JsonSerializer.Serialize(response));
-        }
-
-        private sealed class TenantStatusResult
-        {
-            public bool IsDeleted { get; set; }
-            public bool IsActive { get; set; }
-            public bool IsVerified { get; set; }
+            await context.Response.WriteAsync(JsonSerializer.Serialize(response));
         }
     }
 }
-

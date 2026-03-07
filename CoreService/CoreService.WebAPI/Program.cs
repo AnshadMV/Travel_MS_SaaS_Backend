@@ -1,5 +1,7 @@
 
+using CoreService.Application.Interfaces.IServices;
 using CoreService.Infrastructure.BackgroundJobs;
+using CoreService.Infrastructure.Cache;
 using CoreService.WebAPI.Extensions;
 using TenantService.WebAPI.Health;
 
@@ -25,11 +27,13 @@ builder.Services.AddCors(opt =>
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()));
-builder.Services.AddHealthChecks()
-    .AddCheck<SqlConnectionHealthCheck>("SqlDatabase",
-        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,
-        tags: ["database"]);
-builder.Services.AddSingleton<SqlConnectionHealthCheck>();
+
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration["Redis:ConnectionString"];
+    options.InstanceName = builder.Configuration["Redis:InstanceName"];
+});
+
 
 var app = builder.Build();
 app.UseSwaggerIfDev();

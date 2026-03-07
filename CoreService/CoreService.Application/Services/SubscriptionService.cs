@@ -10,9 +10,10 @@ namespace CoreService.Application.Services
     using CoreService.Application.Interfaces.IRepositories;
     using CoreService.Application.Interfaces.IServices;
 
-    public class SubscriptionService(ISubscriptionRepository repository) : ISubscriptionService
+    public class SubscriptionService(ISubscriptionRepository repository, IRedisCacheService cache) : ISubscriptionService
     {
         private readonly ISubscriptionRepository _repository = repository;
+        private readonly IRedisCacheService _cache = cache;   // ← add this
 
         // ── GET ALL PLANS ─────────────────────────────────────────
         public async Task<GeneralResponseDto<List<PlanListDto>>> GetAllPlansAsync()
@@ -80,6 +81,8 @@ namespace CoreService.Application.Services
             Guid tenantId, AssignSubscriptionDto dto, Guid assignedBy)
         {
             var data = await _repository.AssignSubscriptionAsync(tenantId, dto, assignedBy);
+            // ── Bust stale subscription cache so new plan takes effect immediately
+            await _cache.RemoveAsync($"tenant:subscription:{tenantId}");
             return GeneralResponseDto<AssignSubscriptionResponseDto>.Success(
                 201,
                 $"Subscription assigned. Access valid until {data.PlanEndOn:yyyy-MM-dd}.",
@@ -91,6 +94,10 @@ namespace CoreService.Application.Services
             Guid tenantId, Guid cancelledBy)
         {
             await _repository.CancelSubscriptionAsync(tenantId, cancelledBy);
+
+            // ── Bust subscription cache so SubscriptionValidationMiddleware
+            //    immediately blocks this tenant on next request
+            await _cache.RemoveAsync($"tenant:subscription:{tenantId}");
             return GeneralResponseDto<string>.Success(200, "Subscription cancelled successfully");
         }
     }

@@ -1,5 +1,6 @@
 ﻿using CoreService.Application.DTOs.TenantDto;
 using CoreService.Application.Interfaces.IRepositories;
+using CoreService.Application.Interfaces.IServices;
 using CoreService.Domain.Entities;
 using Dapper;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -14,10 +15,10 @@ using System.Threading.Tasks;
 
 namespace CoreService.Infrastructure.Repositories
 {
-    public class TenantRepository(IConfiguration config) : ITenantRepository
+    public class TenantRepository(IConfiguration config, IRedisCacheService cache) : ITenantRepository
     {
         private readonly string _connectionString = config.GetConnectionString("Default")!;
-
+        private readonly IRedisCacheService _cache = cache;
         public async Task RegisterTenantAsync(RegisterTenantDto dto, Guid platformUserId)
         {
             await using var connection = new SqlConnection(_connectionString);
@@ -337,6 +338,8 @@ AND u.TenantId IS NOT NULL;";
                 NewIsActive = newIsActive,
                 NewStatusId = newStatusId
             });
+            await _cache.RemoveAsync($"tenant:status:{tenantId}");
+
         }
 
         public async Task ChangeTenantStatusAsync(Guid tenantId, byte statusId, Guid performedBy)
@@ -370,6 +373,8 @@ AND u.TenantId IS NOT NULL;";
 
             if (rows == 0)
                 throw new ArgumentException("Tenant not found");
+            await _cache.RemoveAsync($"tenant:status:{tenantId}");
+
         }
         public async Task SoftDeleteTenantAsync(Guid tenantId, Guid performedBy)
         {

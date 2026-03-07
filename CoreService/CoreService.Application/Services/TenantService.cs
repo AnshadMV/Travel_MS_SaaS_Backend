@@ -11,10 +11,11 @@ using System.Threading.Tasks;
 
 namespace CoreService.Application.Services;
 
-    public class TenantService(ITenantRepository repository, IAuditService auditService) : ITenantService
+    public class TenantService(ITenantRepository repository, IAuditService auditService, IRedisCacheService cache) : ITenantService
     {
         private readonly ITenantRepository _repository = repository;
         private readonly IAuditService _auditService = auditService;
+    private readonly IRedisCacheService _cache = cache;
 
     public async Task<GeneralResponseDto<string>> RegisterTenantAsync(RegisterTenantDto dto, Guid platformUserId)
         {
@@ -77,6 +78,9 @@ Guid tenantId, VerifyTenantDto dto, Guid userId, string? tokenTenantId, List<str
     {
         await _repository.ToggleTenantActiveAsync(tenantId, performedBy);
 
+
+        await _cache.RemoveAsync($"tenant:status:{tenantId}");
+
         return GeneralResponseDto<string>.Success(
             200,
             "Tenant and all users status toggled successfully");
@@ -110,6 +114,9 @@ Guid tenantId, VerifyTenantDto dto, Guid userId, string? tokenTenantId, List<str
             3 => "Tenant set to Inactive",
             _ => "Tenant status updated"
         };
+
+        // Bust cache
+        await _cache.RemoveAsync($"tenant:status:{tenantId}");
 
         return GeneralResponseDto<string>.Success(200, message);
     }

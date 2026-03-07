@@ -4,11 +4,13 @@ namespace CoreService.WebAPI.Extensions
     using CoreService.Application.Interfaces.IRepositories;
     using CoreService.Application.Interfaces.IServices;
     using CoreService.Application.Services;
+    using CoreService.Infrastructure.Cache;
     using CoreService.Infrastructure.Dapper;
-    using CoreService.Infrastructure.Repositories;
     using CoreService.Infrastructure.Email;
-    using Microsoft.Extensions.Options;
+    using CoreService.Infrastructure.Repositories;
     using CoreService.Infrastructure.Service;
+    using Microsoft.Extensions.Options;
+    using TenantService.WebAPI.Health;
 
     public static class ServiceExtensions
     {
@@ -47,14 +49,21 @@ namespace CoreService.WebAPI.Extensions
             services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
             services.AddScoped<IEmailService, SmtpEmailService>();
 
+            //API Gateway Health Check
+            services.AddHealthChecks().AddCheck<SqlConnectionHealthCheck>("SqlDatabase",failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy,tags: ["database"]);
+            services.AddSingleton<SqlConnectionHealthCheck>();
 
 
-            services.Configure<OAuthSettings>(
-    configuration.GetSection("OAuth"));              
+            //Redis
+            services.AddScoped<IRedisCacheService, RedisCacheService>();
 
+
+            //Google Auth
+            services.Configure<OAuthSettings>(configuration.GetSection("OAuth"));              
             services.AddHttpClient<IGoogleAuthProvider, GoogleAuthProvider>(); 
-
             services.AddScoped<IOAuthService, OAuthService>();  
+
+
             return services;
         }
     }

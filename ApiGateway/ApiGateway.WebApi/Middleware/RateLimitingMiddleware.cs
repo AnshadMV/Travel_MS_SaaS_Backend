@@ -1,12 +1,17 @@
-﻿using ApiGateway.WebApi.DTOs;
-using Microsoft.Extensions.Caching.Memory;
+﻿// ──────────────────────────────────────────────────────────────────────
+// File : ApiGateway.WebApi/Middleware/RateLimitingMiddleware.cs
+// Role : Middleware
+// ──────────────────────────────────────────────────────────────────────
+
+using ApiGateway.WebApi.DTOs;
+using Microsoft.Extensions.Caching.Distributed;
 using System.Text.Json;
 
 namespace ApiGateway.WebApi.Middleware
 {
     public class RateLimitingMiddleware(
         RequestDelegate next,
-        IMemoryCache cache,
+        IDistributedCache cache,
         ILogger<RateLimitingMiddleware> logger)
     {
         private const int IpLimitPerMinute = 100;
@@ -30,14 +35,22 @@ namespace ApiGateway.WebApi.Middleware
                 limit = IpLimitPerMinute;
             }
 
-            var count = cache.GetOrCreate(key, entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
-                return 0;
-            });
+            // Get current count from Redis
+            var countBytes = await cache.GetAsync(key);
+            var count = countBytes is not null
+                ? int.Parse(System.Text.Encoding.UTF8.GetString(countBytes))
+                : 0;
 
             count++;
-            cache.Set(key, count, TimeSpan.FromMinutes(1));
+
+            // Store back with 1-minute sliding window
+            await cache.SetAsync(
+                key,
+                System.Text.Encoding.UTF8.GetBytes(count.ToString()),
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1)
+                });
 
             if (count > limit)
             {
