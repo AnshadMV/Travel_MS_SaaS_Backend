@@ -41,6 +41,18 @@ namespace CoreService.WebAPI.Extensions
             services.AddScoped<IDefaultRolePermissionService, DefaultRolePermissionService>();
             services.AddScoped<IAuditService, AuditService>();
 
+            services.AddCors(opt =>opt.AddPolicy("ServiceCors", policy =>policy.WithOrigins(
+                "http://localhost:3000",
+                "https://localhost:7144",
+                "http://localhost:5000",
+                "http://localhost:5001",
+                "http://localhost:5002",
+                "https://localhost:7050",
+                "https://localhost:7068"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials()));
 
 
             // OTP + Email related services 
