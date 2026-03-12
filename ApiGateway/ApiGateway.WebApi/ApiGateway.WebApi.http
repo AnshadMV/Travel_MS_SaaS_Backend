@@ -1,0 +1,6 @@
+@ApiGateway.WebApi_HostAddress = http://localhost:5039
+
+GET {{ApiGateway.WebApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

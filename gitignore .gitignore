@@ -1,0 +1,3 @@
+# Ignore appsettings.json files in all projects
+**/appsettings.json
+**/appsettings.Development.json
